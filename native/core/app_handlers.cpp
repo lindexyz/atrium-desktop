@@ -259,6 +259,7 @@ void HandleTrayIconsMessage(HWND h, WPARAM w)
         }
         return;
     }
+    UpdatePinnedTrayIcons();
     if (g_app.trayPanel)
         g_app.trayPanel->Refresh();
     static std::vector<FlashingTrayIcon> lastFlashing;

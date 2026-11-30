@@ -23,6 +23,7 @@
 #include "render/glass_panel.h"
 #include "settings.h"
 #include "shell/task_model.h"
+#include "shell/tray_model.h"
 #include "shell/displays.h"
 
 #include <windows.h>
@@ -148,6 +149,11 @@ public:
     // bars move with `feed`; `tip` its tooltip (the track). Every call wakes the render thread.
     void SetMusic(std::shared_ptr<const MusicFeed> feed, bool shown, std::wstring tip);
     void WakeRender();
+    // Tray icons the user pinned to the bar (settings `pinnedTrayApps`): their own square entries
+    // just left of the right-hand group, clicked straight through to the app's own tray icon. UI
+    // thread. Rebuilds the layout when the set or one of the icons' pictures changes.
+    void SetPinnedTrayIcons(std::vector<TrayIcon> icons);
+    std::function<void(const TrayIcon& icon, bool right, RECT cell)> onTrayIconClick;
     // The overflow entry: apps that did not fit, in bar order.
     std::function<void(const std::vector<std::wstring>& keys, RECT anchor)> onOverflow;
     // Drag and drop of an app to visible position `toIndex` (0-based, in the
@@ -259,6 +265,10 @@ private:
         float plateTop, iconTop;
     };
     void PlaceRight(BarScene& scene, const std::array<RightEntry, 8>& right, const EntryMetrics& m, float timePx, float datePx);
+    // Tray icons pinned to the bar: their entries' keys ("#traypin:<index>") and back.
+    static constexpr wchar_t kTrayPinPrefix[] = L"#traypin:";
+    std::wstring TrayPinKey(size_t index) const;
+    std::optional<size_t> TrayPinIndex(const std::wstring& key) const;
     void BeginDrag(POINT pt);
     void UpdateDrag(POINT pt);
     void EndDrag(bool commit);
@@ -307,6 +317,7 @@ private:
     float tooltipTailX_ = 0;
     Settings settings_;
     std::vector<TaskItem> items_;
+    std::vector<TrayIcon> pinnedTray_; // tray icons pinned to the bar (settings `pinnedTrayApps`)
     std::vector<TaskItem> allItems_; // unfiltered task model, shared by every display
     bool filterTasks_ = false;
     bool layoutPending_ = false; // coalesce window-move events

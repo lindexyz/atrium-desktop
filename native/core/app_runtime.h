@@ -176,6 +176,7 @@ bool BarPopupOpen();
 void CloseBarPopups();
 void ConfigureBar(Bar& bar);
 std::vector<TaskItem> BarItems();
+void UpdatePinnedTrayIcons();
 void SyncDisplayBars(const Settings& settings, bool refresh = false, bool workAreaOnly = false);
 void SyncDesktopDropBars();
 void UpdateDesktopMonitor(bool notify);

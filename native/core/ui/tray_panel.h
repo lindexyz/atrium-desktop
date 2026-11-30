@@ -50,6 +50,9 @@ public:
     ULONGLONG LastClosed() const { return lastClosed_; }
     void Refresh(); // the model has a new list
     void SetAttention(const std::vector<TaskItem>& tasks);
+    // Whether a tray icon is pinned to the bar, and the pin button on each cell toggling it.
+    void SetPinState(std::function<bool(const TrayIcon&)> query) { pinQuery_ = std::move(query); }
+    std::function<void(const TrayIcon& icon, bool pinned)> onTogglePin;
     void SetRadius(float dip)
     {
         radius_ = dip;
@@ -67,6 +70,7 @@ private:
         std::wstring id;
     };
     static std::optional<size_t> IconIndex(std::wstring_view id);
+    static std::optional<size_t> PinIndex(std::wstring_view id);
     static void FollowMenuAt(POINT at, const std::wstring& exe, DWORD preferredPid);
     static void StopMenuFollow();
     static bool MatchesIconProcess(DWORD pid, const TrayIcon& icon);
@@ -105,6 +109,8 @@ private:
     void HoverAt(POINT pt);
     void LeaveHover();
     bool HasAttention(const TrayIcon& icon) const;
+    bool IsPinned(const TrayIcon& icon) const { return pinQuery_ && pinQuery_(icon); }
+    std::function<bool(const TrayIcon&)> pinQuery_;
 
     Surface surface_;
     TrayModel& model_;

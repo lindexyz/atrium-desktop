@@ -5,6 +5,9 @@
 #include "localization.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <string_view>
 #include <vector>
 
 namespace atrium {
@@ -56,6 +59,11 @@ RECT Bar::BarRect() const
 void Bar::ClickEntry(const std::wstring& key)
 {
     const RECT anchor = EntryRect(key);
+    if (const auto idx = TrayPinIndex(key)) { // a pinned tray icon: its own left click
+        if (onTrayIconClick)
+            onTrayIconClick(pinnedTray_[*idx], false, anchor);
+        return;
+    }
     if (key == kMoreKey && onOverflow)
         onOverflow(hidden_, anchor);
     for (auto [k, f] : {std::pair{kStartKey, &onStartClick}, {kNotifyKey, &onNotifyClick}, {kTrayKey, &onTrayClick}, {kStatusKey, &onStatusClick}})
@@ -66,6 +74,40 @@ void Bar::ClickEntry(const std::wstring& key)
             (*f)();
     if ((key == kLaunchpadKey || key == kMusicKey || key == kStacksKey) && onExtraClick)
         onExtraClick(key, anchor);
+}
+
+std::wstring Bar::TrayPinKey(size_t index) const { return std::wstring(kTrayPinPrefix) + std::to_wstring(index); }
+
+std::optional<size_t> Bar::TrayPinIndex(const std::wstring& key) const
+{
+    constexpr std::wstring_view prefix = L"#traypin:";
+    if (key.size() <= prefix.size() || !std::wstring_view(key).starts_with(prefix))
+        return std::nullopt;
+    size_t value = 0;
+    for (wchar_t ch : std::wstring_view(key).substr(prefix.size())) {
+        if (ch < L'0' || ch > L'9' || value > (SIZE_MAX - static_cast<size_t>(ch - L'0')) / 10)
+            return std::nullopt;
+        value = value * 10 + static_cast<size_t>(ch - L'0');
+    }
+    return value < pinnedTray_.size() ? std::optional<size_t>(value) : std::nullopt;
+}
+
+void Bar::SetPinnedTrayIcons(std::vector<TrayIcon> icons)
+{
+    bool changed = icons.size() != pinnedTray_.size();
+    if (!changed)
+        for (size_t i = 0; i < icons.size(); ++i) {
+            const TrayIcon& a = pinnedTray_[i];
+            const TrayIcon& b = icons[i];
+            if (a.hostKey != b.hostKey || a.recordId != b.recordId || a.exe != b.exe || a.tip != b.tip || a.pid != b.pid ||
+                a.imageVersion != b.imageVersion || a.image.get() != b.image.get()) {
+                changed = true;
+                break;
+            }
+        }
+    pinnedTray_ = std::move(icons);
+    if (changed)
+        Relayout();
 }
 
 void Bar::SetMusic(std::shared_ptr<const MusicFeed> feed, bool shown, std::wstring tip)
@@ -93,6 +135,8 @@ void Bar::WakeRender()
 
 std::wstring Bar::TooltipText(const std::wstring& key) const
 {
+    if (const auto idx = TrayPinIndex(key))
+        return TrayModel::Title(pinnedTray_[*idx].tip);
     if (key == kStartKey)
         return Tr(L"Start");
     if (key == kLaunchpadKey)

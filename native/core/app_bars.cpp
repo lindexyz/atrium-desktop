@@ -179,6 +179,7 @@ void ApplySettings(const Settings& s)
     g_app.tasks->SetShowRunning(s.showRunning);
     ApplyDesktopAndSystemSettings(s);
     SyncDisplayBars(s);
+    UpdatePinnedTrayIcons();
     if (g_app.barOn != s.bar) {
         g_app.barOn = s.bar;
         if (!s.bar)
@@ -186,6 +187,31 @@ void ApplySettings(const Settings& s)
         ForBars([&](Bar& bar) { bar.SetVisible(s.bar); });
         Log(L"modules: bar %s", s.bar ? L"on" : L"off");
     }
+}
+
+// The tray icons the settings pin to the bar, matched from the current tray snapshot and pushed to
+// every bar (each keeps its own copy for drawing and for its clicks). Cheap to call: bars relayout
+// only when the set or one of the icons' pictures actually changed.
+void UpdatePinnedTrayIcons()
+{
+    std::vector<TrayIcon> pins;
+    const auto& wanted = g_app.displaySettings.pinnedTrayApps;
+    if (g_app.tray && !wanted.empty()) {
+        const std::vector<TrayIcon> all = g_app.tray->Icons();
+        for (const std::wstring& want : wanted) {
+            const std::wstring id = FoldCase(want);
+            for (const TrayIcon& icon : all) {
+                if (TrayPinId(icon) != id)
+                    continue;
+                const bool dup = std::ranges::any_of(pins, [&](const TrayIcon& p) {
+                    return p.hostKey == icon.hostKey && p.recordId == icon.recordId && p.exe == icon.exe;
+                });
+                if (!dup)
+                    pins.push_back(icon);
+            }
+        }
+    }
+    ForBars([&](Bar& bar) { bar.SetPinnedTrayIcons(pins); });
 }
 
 // A popup of the bar's is open: the notification cards keep clear of it.
@@ -228,6 +254,12 @@ void ConfigureBar(Bar& bar)
     bar.onStartMenu = ShowStartMenu;
     bar.onNotifyClick = [](RECT) { g_app.notes->ToggleCenter(); };
     bar.onTrayClick = ToggleTray;
+    // A tray icon pinned to the bar: its left click, or its right click (the app's own menu),
+    // goes straight through to the app's notification icon, exactly as the tray panel's does.
+    bar.onTrayIconClick = [](const TrayIcon& icon, bool right, RECT cell) {
+        if (g_app.tray)
+            g_app.tray->Click(icon, right, cell);
+    };
     bar.onDesktopClick = [] { SendWinShortcut('D'); }; // the system's Show Desktop: a second click brings the windows back
     bar.onStatusClick = ToggleControl;
     g_app.extras->ConfigureBar(bar);
