@@ -269,6 +269,8 @@ private:
     static constexpr wchar_t kTrayPinPrefix[] = L"#traypin:";
     std::wstring TrayPinKey(size_t index) const;
     std::optional<size_t> TrayPinIndex(const std::wstring& key) const;
+    void AddPinnedTrayEntries(BarScene& scene, const LayoutMetrics& m, const std::vector<int>& pinLeft, float plateTop, float iconTop, int hitTop,
+                              int hitBottom);
     void BeginDrag(POINT pt);
     void UpdateDrag(POINT pt);
     void EndDrag(bool commit);

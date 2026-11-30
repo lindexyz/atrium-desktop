@@ -59,11 +59,11 @@ std::optional<size_t> TrayPanel::IconIndex(std::wstring_view id)
 
 std::optional<size_t> TrayPanel::PinIndex(std::wstring_view id)
 {
-    constexpr std::wstring_view k = L"pin:";
-    if (!id.starts_with(k) || id.size() == k.size())
+    constexpr std::wstring_view kPinPrefix = L"pin:";
+    if (!id.starts_with(kPinPrefix) || id.size() == kPinPrefix.size())
         return std::nullopt;
     size_t value = 0;
-    for (wchar_t ch : id.substr(k.size())) {
+    for (wchar_t ch : id.substr(kPinPrefix.size())) {
         if (ch < L'0' || ch > L'9' || value > (SIZE_MAX - static_cast<size_t>(ch - L'0')) / 10)
             return std::nullopt;
         value = value * 10 + static_cast<size_t>(ch - L'0');
@@ -503,7 +503,7 @@ void TrayPanel::OnMouseUpMessage(UINT m, POINT pt)
     const std::wstring h = HitAt(pt);
     const bool same = !h.empty() && h == pressed_;
     pressed_.clear(), surface_.Invalidate();
-    if (same && m == WM_LBUTTONUP && h.rfind(L"pin:", 0) == 0) {
+    if (same && m == WM_LBUTTONUP && h.starts_with(L"pin:")) {
         if (const auto idx = PinIndex(h); idx && *idx < icons_.size() && onTogglePin) {
             onTogglePin(icons_[*idx], !IsPinned(icons_[*idx]));
             surface_.Invalidate();

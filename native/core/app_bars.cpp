@@ -203,9 +203,8 @@ void UpdatePinnedTrayIcons()
             for (const TrayIcon& icon : all) {
                 if (TrayPinId(icon) != id)
                     continue;
-                const bool dup = std::ranges::any_of(pins, [&](const TrayIcon& p) {
-                    return p.hostKey == icon.hostKey && p.recordId == icon.recordId && p.exe == icon.exe;
-                });
+                const bool dup =
+                    std::ranges::any_of(pins, [&](const TrayIcon& p) { return p.hostKey == icon.hostKey && p.recordId == icon.recordId && p.exe == icon.exe; });
                 if (!dup)
                     pins.push_back(icon);
             }

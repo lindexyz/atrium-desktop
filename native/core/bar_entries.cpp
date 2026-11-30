@@ -80,11 +80,11 @@ std::wstring Bar::TrayPinKey(size_t index) const { return std::wstring(kTrayPinP
 
 std::optional<size_t> Bar::TrayPinIndex(const std::wstring& key) const
 {
-    constexpr std::wstring_view prefix = L"#traypin:";
-    if (key.size() <= prefix.size() || !std::wstring_view(key).starts_with(prefix))
+    constexpr std::wstring_view kPrefix = L"#traypin:";
+    if (key.size() <= kPrefix.size() || !std::wstring_view(key).starts_with(kPrefix))
         return std::nullopt;
     size_t value = 0;
-    for (wchar_t ch : std::wstring_view(key).substr(prefix.size())) {
+    for (wchar_t ch : std::wstring_view(key).substr(kPrefix.size())) {
         if (ch < L'0' || ch > L'9' || value > (SIZE_MAX - static_cast<size_t>(ch - L'0')) / 10)
             return std::nullopt;
         value = value * 10 + static_cast<size_t>(ch - L'0');
@@ -99,8 +99,8 @@ void Bar::SetPinnedTrayIcons(std::vector<TrayIcon> icons)
         for (size_t i = 0; i < icons.size(); ++i) {
             const TrayIcon& a = pinnedTray_[i];
             const TrayIcon& b = icons[i];
-            if (a.hostKey != b.hostKey || a.recordId != b.recordId || a.exe != b.exe || a.tip != b.tip || a.pid != b.pid ||
-                a.imageVersion != b.imageVersion || a.image.get() != b.image.get()) {
+            if (a.hostKey != b.hostKey || a.recordId != b.recordId || a.exe != b.exe || a.tip != b.tip || a.pid != b.pid || a.imageVersion != b.imageVersion ||
+                a.image.get() != b.image.get()) {
                 changed = true;
                 break;
             }

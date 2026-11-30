@@ -243,6 +243,32 @@ void InitializeDesktopAgent()
         g_app.tray->SetDesktopAgent(g_app.desktopAgent.get());
 }
 
+// The tray panel's pin button toggles whether an icon also sits on the bar (settings
+// `pinnedTrayApps`); the change is persisted and flows back through ApplySettings.
+void WireTrayPanelPins()
+{
+    g_app.trayPanel->SetPinState([](const TrayIcon& icon) {
+        if (!g_app.server)
+            return false;
+        const Settings cur = g_app.server->Current();
+        const std::wstring id = TrayPinId(icon);
+        return std::ranges::any_of(cur.pinnedTrayApps, [&](const std::wstring& e) { return FoldCase(e) == id; });
+    });
+    g_app.trayPanel->onTogglePin = [](const TrayIcon& icon, bool pinned) {
+        if (!g_app.server)
+            return;
+        const std::wstring id = TrayPinId(icon);
+        g_app.server->Modify([id, pinned](Settings& s) {
+            auto& list = s.pinnedTrayApps;
+            const auto it = std::ranges::find_if(list, [&](const std::wstring& e) { return FoldCase(e) == id; });
+            if (pinned && it == list.end())
+                list.push_back(id);
+            else if (!pinned && it != list.end())
+                list.erase(it);
+        });
+    };
+}
+
 } // namespace
 
 AppState g_app;
@@ -472,28 +498,7 @@ void InitializeSubsystems(HINSTANCE instance, Settings& settings)
     g_app.trayPanel = std::make_unique<TrayPanel>(instance, *g_app.tray);
     g_app.trayPanel->onSystemTray = OpenTray;
     g_app.trayPanel->SetAttention(g_app.tasks->Snapshot(true));
-    // The tray panel's pin button toggles whether an icon also sits on the bar (settings
-    // `pinnedTrayApps`); the change is persisted and flows back through ApplySettings.
-    g_app.trayPanel->SetPinState([](const TrayIcon& icon) {
-        if (!g_app.server)
-            return false;
-        const Settings cur = g_app.server->Current();
-        const std::wstring id = TrayPinId(icon);
-        return std::ranges::any_of(cur.pinnedTrayApps, [&](const std::wstring& e) { return FoldCase(e) == id; });
-    });
-    g_app.trayPanel->onTogglePin = [](const TrayIcon& icon, bool pinned) {
-        if (!g_app.server)
-            return;
-        const std::wstring id = TrayPinId(icon);
-        g_app.server->Modify([id, pinned](Settings& s) {
-            auto& list = s.pinnedTrayApps;
-            const auto it = std::ranges::find_if(list, [&](const std::wstring& e) { return FoldCase(e) == id; });
-            if (pinned && it == list.end())
-                list.push_back(id);
-            else if (!pinned && it != list.end())
-                list.erase(it);
-        });
-    };
+    WireTrayPanelPins();
     g_app.control = std::make_unique<ControlCenter>(instance);
     g_app.control->onChanged = UpdateStatus, g_app.control->onStage = SetStageManager;
     g_app.start->onStatusRequest = UpdateStatus;

@@ -260,8 +260,8 @@ Bar::LayoutMetrics Bar::ComputeLayoutMetrics(const RelayoutTarget& target)
     const int statusExtra = st.statusStyle == L"icons" ? int(std::lround(m.icon * 1.3f)) : 0;
     // Show Desktop: a narrow slot at the bar's right end, a thin line in it, as the system taskbar's.
     m.deskW = m.showDesktop ? std::max(Px(10, s), int(std::lround(m.icon * 0.45))) : 0;
-    const int rightPlates = int(m.showStacks) + int(m.showTray) + int(m.showIme) + int(m.showStatus) + int(m.showMusic) + int(m.showNotifications) +
-                            m.pinnedCount;
+    const int rightPlates =
+        int(m.showStacks) + int(m.showTray) + int(m.showIme) + int(m.showStatus) + int(m.showMusic) + int(m.showNotifications) + m.pinnedCount;
     m.rightCount = rightPlates + int(m.clockW != 0) + int(m.showDesktop);
     m.groupGap = m.rightCount ? m.sepGap : 0;
 
@@ -451,22 +451,7 @@ void Bar::BuildLayoutScene(const RelayoutTarget& target, const LayoutMetrics& m)
         hits_.push_back({kMoreKey, RECT{left - m.gap / 2, hitTop, left + m.plate + m.gap / 2, hitBottom}});
     }
     // Tray icons pinned to the bar: image entries (the app's own tray picture) in the right group.
-    const uint64_t pinImageBase = uint64_t(1) << 62;
-    for (int i = 0; i < m.pinnedCount; ++i) {
-        const TrayIcon& icon = pinnedTray_[size_t(i)];
-        const int left = pinLeft[size_t(i)];
-        SceneItem it;
-        it.key = TrayPinKey(size_t(i));
-        it.plate = D2D1::RectF(float(left), plateTop, float(left + m.plate), plateTop + float(m.plate));
-        const float il = float(left) + float(m.plate - m.icon) / 2;
-        it.icon = D2D1::RectF(il, iconTop, il + float(m.icon), iconTop + float(m.icon));
-        it.image = icon.image;
-        // Distinct from the app icons' own ids (from 1) and unique per slot; the low 32 bits follow
-        // the picture version so a redrawn icon invalidates the painter's bitmap cache.
-        it.imageId = pinImageBase | (uint64_t(uint32_t(i)) << 32) | (icon.imageVersion & 0xFFFFFFFFull);
-        scene.extras.push_back(std::move(it));
-        hits_.push_back({scene.extras.back().key, RECT{left - m.gap / 2, hitTop, left + m.plate + m.gap / 2, hitBottom}});
-    }
+    AddPinnedTrayEntries(scene, m, pinLeft, plateTop, iconTop, hitTop, hitBottom);
     icons_ = std::move(keep);
     appsLeft_ = appsLeft;
     pitch_ = m.pitch;
@@ -483,6 +468,29 @@ void Bar::BuildLayoutScene(const RelayoutTarget& target, const LayoutMetrics& m)
     scene.imePrevGlyph = scene_.imePrevGlyph;
     scene.imeMs = scene_.imeMs;
     scene_ = std::move(scene);
+}
+
+// The pinned tray icons' scene entries: their own square plates in the right group (the app's own
+// tray picture), each with a hit cell that dispatches to the app's notification icon on click.
+void Bar::AddPinnedTrayEntries(BarScene& scene, const LayoutMetrics& m, const std::vector<int>& pinLeft, float plateTop, float iconTop, int hitTop,
+                               int hitBottom)
+{
+    const uint64_t pinImageBase = uint64_t(1) << 62;
+    for (int i = 0; i < m.pinnedCount; ++i) {
+        const TrayIcon& icon = pinnedTray_[size_t(i)];
+        const int left = pinLeft[size_t(i)];
+        SceneItem it;
+        it.key = TrayPinKey(size_t(i));
+        it.plate = D2D1::RectF(float(left), plateTop, float(left + m.plate), plateTop + float(m.plate));
+        const float il = float(left) + float(m.plate - m.icon) / 2;
+        it.icon = D2D1::RectF(il, iconTop, il + float(m.icon), iconTop + float(m.icon));
+        it.image = icon.image;
+        // Distinct from the app icons' own ids (from 1) and unique per slot; the low 32 bits follow
+        // the picture version so a redrawn icon invalidates the painter's bitmap cache.
+        it.imageId = pinImageBase | (uint64_t(uint32_t(i)) << 32) | (icon.imageVersion & 0xFFFFFFFFull);
+        scene.extras.push_back(std::move(it));
+        hits_.push_back({scene.extras.back().key, RECT{left - m.gap / 2, hitTop, left + m.plate + m.gap / 2, hitBottom}});
+    }
 }
 
 void Bar::ApplyLayout(const RelayoutTarget& target, const LayoutMetrics& m)
