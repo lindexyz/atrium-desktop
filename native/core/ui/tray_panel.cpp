@@ -57,6 +57,20 @@ std::optional<size_t> TrayPanel::IconIndex(std::wstring_view id)
     return value;
 }
 
+std::optional<size_t> TrayPanel::PinIndex(std::wstring_view id)
+{
+    constexpr std::wstring_view kPinPrefix = L"pin:";
+    if (!id.starts_with(kPinPrefix) || id.size() == kPinPrefix.size())
+        return std::nullopt;
+    size_t value = 0;
+    for (wchar_t ch : id.substr(kPinPrefix.size())) {
+        if (ch < L'0' || ch > L'9' || value > (SIZE_MAX - static_cast<size_t>(ch - L'0')) / 10)
+            return std::nullopt;
+        value = value * 10 + static_cast<size_t>(ch - L'0');
+    }
+    return value;
+}
+
 TrayPanel::TrayPanel(HINSTANCE instance, TrayModel& model) : surface_(instance, L"Atrium Tray", true), model_(model)
 {
     surface_.paint = [this](Canvas& c) { Paint(c); };
@@ -343,6 +357,22 @@ void TrayPanel::PaintIconCell(Canvas& c, size_t i, float plateR, int iconPx)
         c.Text(title.empty() ? L"?" : title.substr(0, 1), ir, 10, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
     }
     c.EndGroup(), c.EndGroup();
+    // The pin button (top-right of the cell): toggles whether this icon also sits on the bar.
+    // Pinned icons keep a filled mark so the state reads at a glance.
+    {
+        const bool pinned = IsPinned(icon);
+        const std::wstring pinId = L"pin:" + std::to_wstring(i);
+        const bool pinHover = hover_ == pinId;
+        const float bsz = 15.f;
+        const D2D1_RECT_F pinRect = D2D1::RectF(cell.right - bsz - 1, cell.top + 1, cell.right - 1, cell.top + 1 + bsz);
+        if (pinned || pinHover)
+            c.Fill(pinRect, 5.f, Alpha(t.hover, pinHover ? 1.f : 0.45f));
+        const float pcx = (pinRect.left + pinRect.right) / 2, pcy = (pinRect.top + pinRect.bottom) / 2;
+        const D2D1_COLOR_F pc = pinned ? t.text : Alpha(t.subtext, pinHover ? 1.f : 0.55f);
+        c.Circle(pcx, pcy - 1.2f, 2.3f, pc);
+        c.Capsule(pcx, pcy + 1.1f, pcx, pcy + 3.8f, pc, 1.4f);
+        hits_.push_back({pinRect, pinId});
+    }
     if (HasAttention(icon)) {
         const float pulse = 0.72f + 0.28f * float(std::sin((c.now - openedMs_) * 0.006));
         c.Fill(D2D1::RectF(ir.right - 3, ir.top - 3, ir.right + 4, ir.top + 4), 3.5f, D2D1::ColorF(0.96f, 0.22f, 0.25f, pulse));
@@ -473,7 +503,12 @@ void TrayPanel::OnMouseUpMessage(UINT m, POINT pt)
     const std::wstring h = HitAt(pt);
     const bool same = !h.empty() && h == pressed_;
     pressed_.clear(), surface_.Invalidate();
-    if (same)
+    if (same && m == WM_LBUTTONUP && h.starts_with(L"pin:")) {
+        if (const auto idx = PinIndex(h); idx && *idx < icons_.size() && onTogglePin) {
+            onTogglePin(icons_[*idx], !IsPinned(icons_[*idx]));
+            surface_.Invalidate();
+        }
+    } else if (same)
         Activate(h, m == WM_RBUTTONUP);
     pressedIcon_.reset();
 }

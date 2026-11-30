@@ -61,6 +61,11 @@ struct Settings {
     bool showClock = true;
     bool showClockSeconds = false;    // seconds after the minutes, in the system's long time format
     bool showTray = true;
+    // Tray icons kept on the bar itself (like the input method or the status icon), not only in
+    // the tray panel. Each entry is a pin id (see TrayPinId): the program's full exe path folded to
+    // lower case, or "rec:<recordId>" / "host:<hostKey>" / "tip:<tooltip>" for icons without one.
+    // Toggled from the tray panel (the pin button on each cell) or by editing settings.json.
+    std::vector<std::wstring> pinnedTrayApps;
     bool showStatus = true;
     bool showNotifications = true;
     bool showDesktop = false;        // the Show Desktop slot at the bar's right end

@@ -47,6 +47,7 @@ internal sealed partial class BarSettings
     public bool ShowClock { get; set; } = true;
     public bool ShowClockSeconds { get; set; }        // seconds after the minutes (off unless chosen)
     public bool ShowTray { get; set; } = true;
+    public List<string> PinnedTrayApps { get; set; } = [];  // tray icons shown on the bar itself (pin ids)
     public bool TrayHost { get; set; } = true;         // Atrium receives the apps' tray icons itself
     public bool ShowStart { get; set; } = true;        // the start button at the left of the taskbar
     public bool StartTray { get; set; } = true;        // the tray's button in the start menu
@@ -185,6 +186,7 @@ internal sealed partial class BarSettings
         copy.NowPlayingApps = [.. NowPlayingApps];
         copy.FolderStacks = [.. FolderStacks];
         copy.FolderStackFiles = [.. FolderStackFiles];
+        copy.PinnedTrayApps = [.. PinnedTrayApps];
         copy.ControlModules = [.. ControlModules];
         return copy;
     }
@@ -213,6 +215,7 @@ internal sealed partial class BarSettings
         FolderStackLayout == o.FolderStackLayout && FolderStackMax == o.FolderStackMax &&
         FolderStacks.SequenceEqual(o.FolderStacks, StringComparer.OrdinalIgnoreCase) &&
         FolderStackFiles.SequenceEqual(o.FolderStackFiles, StringComparer.OrdinalIgnoreCase) &&
+        PinnedTrayApps.SequenceEqual(o.PinnedTrayApps, StringComparer.OrdinalIgnoreCase) &&
         TextColor == o.TextColor && Language == o.Language && AutoHide == o.AutoHide &&
         BarDodge == o.BarDodge && BarReserve == o.BarReserve && BarFullscreenHide == o.BarFullscreenHide &&
         BarEdge == o.BarEdge && StatusStyle == o.StatusStyle && ControlModules.SequenceEqual(o.ControlModules) && NotifyTimeout == o.NotifyTimeout &&

@@ -195,6 +195,7 @@ void ReadExtrasSettingsJson(const json::JsonObject& o, Settings& s)
     }
     ReadStringArrayJson(o, L"folderStacks", s.folderStacks);
     ReadStringArrayJson(o, L"folderStackFiles", s.folderStackFiles);
+    ReadStringArrayJson(o, L"pinnedTrayApps", s.pinnedTrayApps);
 }
 
 void NormalizeStringList(std::vector<std::wstring>& list, size_t maxCount = SIZE_MAX)
@@ -347,6 +348,7 @@ void WriteExtrasJson(const json::JsonObject& o, const Settings& s)
     o.SetNamedValue(L"folderStackMax", json::JsonValue::CreateNumberValue(s.folderStackMax));
     WriteStringArrayJson(o, L"folderStacks", s.folderStacks);
     WriteStringArrayJson(o, L"folderStackFiles", s.folderStackFiles);
+    WriteStringArrayJson(o, L"pinnedTrayApps", s.pinnedTrayApps);
 }
 
 void WriteSystemJson(const json::JsonObject& o, const Settings& s)
@@ -508,6 +510,7 @@ void Settings::Clamp()
     folderStackMax = std::clamp(folderStackMax, 4, 24);
     NormalizeStringList(stageExcluded);
     NormalizeStringList(nowPlayingApps, 64);
+    NormalizeStringList(pinnedTrayApps, 32);
     NormalizeFolderStacks(folderStacks, 32, true);
     NormalizeFolderStacks(folderStackFiles, 32, false);
     NormalizeControlModules(controlModules);

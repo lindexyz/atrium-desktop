@@ -127,6 +127,7 @@ internal sealed partial class BarSettings
         o["nowPlayingApps"] = ToStringArray(NowPlayingApps);
         o["folderStacks"] = ToStringArray(FolderStacks);
         o["folderStackFiles"] = ToStringArray(FolderStackFiles);
+        o["pinnedTrayApps"] = ToStringArray(PinnedTrayApps);
         o["controlModules"] = ToStringArray(ControlModules);
         if (StartSize.Length > 0)
             o["startSize"] = StartSize;
@@ -379,5 +380,6 @@ internal sealed partial class BarSettings
         s.FolderStackMax = (int)Math.Round(Math.Clamp(rawMax, 4, 24), MidpointRounding.AwayFromZero);
         s.FolderStacks = ReadUniquePaths(o, "folderStacks", f.FolderStacks, trimTrailingSlashes: true, 32);
         s.FolderStackFiles = ReadUniquePaths(o, "folderStackFiles", f.FolderStackFiles, trimTrailingSlashes: false, 32);
+        s.PinnedTrayApps = ReadStringArray(o, "pinnedTrayApps", f.PinnedTrayApps, 32);
     }
 }

@@ -211,6 +211,11 @@ void Bar::HandleRightButtonUp(HWND h, POINT pt)
     HideTooltip();
     KillTimer(h, kTooltipTimer);
     const POINT screen = EdgeFrame{edge_, window_}.ToArea(POINT{pt.x, 0});
+    if (const auto idx = TrayPinIndex(key)) { // a pinned tray icon: the app's own context menu
+        if (onTrayIconClick)
+            onTrayIconClick(pinnedTray_[*idx], true, EntryRect(key));
+        return;
+    }
     if (!key.empty() && !IsEntry(key) && onItemMenu)
         onItemMenu(key, screen);
     else if (key == kStartKey && onStartMenu) // the logo: Windows' Start button menu (Win+X)

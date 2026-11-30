@@ -68,6 +68,20 @@ struct TrayIcon {
     tray::TargetKey ActionTarget() const { return explorerTarget.value_or(Target()); }
 };
 
+// A stable identity for pinning a tray icon to the bar (settings `pinnedTrayApps`, the tray panel's
+// pin button). Prefers the program's full exe path; falls back to Explorer's record id, the tray
+// host key, then the tooltip. Matching is case-insensitive (the value is folded).
+inline std::wstring TrayPinId(const TrayIcon& t)
+{
+    if (!t.exe.empty())
+        return FoldCase(t.exe);
+    if (!t.recordId.empty())
+        return L"rec:" + FoldCase(t.recordId);
+    if (!t.hostKey.empty())
+        return L"host:" + FoldCase(t.hostKey);
+    return L"tip:" + FoldCase(t.tip);
+}
+
 namespace tray_detail {
 struct Found {
     winrt::com_ptr<IUnknown> element;

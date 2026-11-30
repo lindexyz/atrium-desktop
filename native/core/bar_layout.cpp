@@ -89,6 +89,7 @@ struct Bar::LayoutMetrics {
     bool showDesktop = false;
     bool showMusic = false;
     bool showStacks = false;
+    int pinnedCount = 0; // tray icons pinned to the bar (settings `pinnedTrayApps`)
     int rightCount = 0;
     int groupGap = 0;
     int sepGap = 0;
@@ -232,6 +233,7 @@ Bar::LayoutMetrics Bar::ComputeLayoutMetrics(const RelayoutTarget& target)
     m.showDesktop = showRight && st.showDesktop;
     m.showMusic = showRight && st.showNowPlaying && musicShown_;
     m.showStacks = showRight && st.showFolderStacks;
+    m.pinnedCount = showRight ? int(pinnedTray_.size()) : 0;
 
     // Metrics (px). Every icon sits centred on a square plate (press and drag
     // feedback); the plate has the same gap `v` to the top and bottom edge,
@@ -258,7 +260,8 @@ Bar::LayoutMetrics Bar::ComputeLayoutMetrics(const RelayoutTarget& target)
     const int statusExtra = st.statusStyle == L"icons" ? int(std::lround(m.icon * 1.3f)) : 0;
     // Show Desktop: a narrow slot at the bar's right end, a thin line in it, as the system taskbar's.
     m.deskW = m.showDesktop ? std::max(Px(10, s), int(std::lround(m.icon * 0.45))) : 0;
-    const int rightPlates = int(m.showStacks) + int(m.showTray) + int(m.showIme) + int(m.showStatus) + int(m.showMusic) + int(m.showNotifications);
+    const int rightPlates =
+        int(m.showStacks) + int(m.showTray) + int(m.showIme) + int(m.showStatus) + int(m.showMusic) + int(m.showNotifications) + m.pinnedCount;
     m.rightCount = rightPlates + int(m.clockW != 0) + int(m.showDesktop);
     m.groupGap = m.rightCount ? m.sepGap : 0;
 
@@ -395,6 +398,11 @@ void Bar::BuildLayoutScene(const RelayoutTarget& target, const LayoutMetrics& m)
                                      {kStacksKey, m.plate, L"", m.showStacks}}};
     for (auto& e : right)
         e.left = rightSlot(e.width, e.shown);
+    // Tray icons pinned to the bar take square plates just left of the fixed right group (still
+    // right of the separator). Laid out right to left like the group, so pin 0 ends up leftmost.
+    std::vector<int> pinLeft(size_t(std::max(m.pinnedCount, 0)));
+    for (int i = m.pinnedCount - 1; i >= 0; --i)
+        pinLeft[size_t(i)] = rightSlot(m.plate, true);
     const int rightLeft = m.rightCount ? cursor + m.gap : m.insetX + m.barW - m.pad;
     const int launchLeft = settings_.showStart ? startLeft + m.plate + m.gap : startLeft;
     const int leftCount = int(settings_.showStart) + int(settings_.showLaunchpad);
@@ -442,6 +450,8 @@ void Bar::BuildLayoutScene(const RelayoutTarget& target, const LayoutMetrics& m)
         scene.extras.push_back(entry(kMoreKey, left, L"\uE712"));
         hits_.push_back({kMoreKey, RECT{left - m.gap / 2, hitTop, left + m.plate + m.gap / 2, hitBottom}});
     }
+    // Tray icons pinned to the bar: image entries (the app's own tray picture) in the right group.
+    AddPinnedTrayEntries(scene, m, pinLeft, plateTop, iconTop, hitTop, hitBottom);
     icons_ = std::move(keep);
     appsLeft_ = appsLeft;
     pitch_ = m.pitch;
@@ -458,6 +468,29 @@ void Bar::BuildLayoutScene(const RelayoutTarget& target, const LayoutMetrics& m)
     scene.imePrevGlyph = scene_.imePrevGlyph;
     scene.imeMs = scene_.imeMs;
     scene_ = std::move(scene);
+}
+
+// The pinned tray icons' scene entries: their own square plates in the right group (the app's own
+// tray picture), each with a hit cell that dispatches to the app's notification icon on click.
+void Bar::AddPinnedTrayEntries(BarScene& scene, const LayoutMetrics& m, const std::vector<int>& pinLeft, float plateTop, float iconTop, int hitTop,
+                               int hitBottom)
+{
+    const uint64_t pinImageBase = uint64_t(1) << 62;
+    for (int i = 0; i < m.pinnedCount; ++i) {
+        const TrayIcon& icon = pinnedTray_[size_t(i)];
+        const int left = pinLeft[size_t(i)];
+        SceneItem it;
+        it.key = TrayPinKey(size_t(i));
+        it.plate = D2D1::RectF(float(left), plateTop, float(left + m.plate), plateTop + float(m.plate));
+        const float il = float(left) + float(m.plate - m.icon) / 2;
+        it.icon = D2D1::RectF(il, iconTop, il + float(m.icon), iconTop + float(m.icon));
+        it.image = icon.image;
+        // Distinct from the app icons' own ids (from 1) and unique per slot; the low 32 bits follow
+        // the picture version so a redrawn icon invalidates the painter's bitmap cache.
+        it.imageId = pinImageBase | (uint64_t(uint32_t(i)) << 32) | (icon.imageVersion & 0xFFFFFFFFull);
+        scene.extras.push_back(std::move(it));
+        hits_.push_back({scene.extras.back().key, RECT{left - m.gap / 2, hitTop, left + m.plate + m.gap / 2, hitBottom}});
+    }
 }
 
 void Bar::ApplyLayout(const RelayoutTarget& target, const LayoutMetrics& m)
